@@ -270,7 +270,7 @@ function askName(){
 
 async function connect(){
   if(!window.supabase||SUPABASE_URL.startsWith('여기')){db=false;stat();return}
-  const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{realtime:{worker:true,heartbeatIntervalMs:15000}});
   try{
     let {data:{session}}=await sb.auth.getSession();
     if(!session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
@@ -288,13 +288,21 @@ async function connect(){
   await load();stat();
   sb.channel('posts-feed').on('postgres_changes',{event:'*',schema:'public',table:'posts'},()=>load()).subscribe((st,err)=>{if(st!=='SUBSCRIBED'&&err)console.warn('feed',st,err)});
   setInterval(load,30000);
-  const key=Math.random().toString(36).slice(2),pc=sb.channel('village',{config:{presence:{key},private:false}});
-  const upd=()=>{const st=pc.presenceState();peers=[];for(const k in st){if(k===key)continue;const p=st[k][st[k].length-1];if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))peers.push({x:p.x,y:p.y,name:String(p.name||'나그네').slice(0,10),hue:Number(p.hue)||100,book:Number.isInteger(p.book)?p.book:null})}stat()};
+  const key=Math.random().toString(36).slice(2);let pc=null,gen=0,rj=null;
   const mine=()=>({x:Math.round(me.x),y:Math.round(me.y),name:me.name,hue:me.hue,book:me.book});
-  pc.on('presence',{event:'sync'},upd).on('presence',{event:'join'},upd).on('presence',{event:'leave'},upd).subscribe((st,err)=>{
-    if(st==='SUBSCRIBED'){rt='';room={presence:o=>pc.track(o)};room.presence(mine()).catch(()=>{});stat()}
-    else{rt='실시간 연결 안 됨('+st+')';room=null;peers=[];stat();if(err)console.warn('presence',st,err)}});
-  setInterval(()=>{if(room)room.presence(mine()).catch(()=>{})},5000);
+  const join=async()=>{
+    const g=++gen;clearTimeout(rj);if(pc){const old=pc;pc=null;try{await sb.removeChannel(old)}catch(e){}}
+    if(g!==gen)return;
+    const ch=sb.channel('village',{config:{presence:{key},private:false}});pc=ch;
+    const upd=()=>{if(g!==gen)return;const st=ch.presenceState();peers=[];for(const k in st){if(k===key)continue;const p=st[k][st[k].length-1];if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))peers.push({x:p.x,y:p.y,name:String(p.name||'나그네').slice(0,10),hue:Number(p.hue)||100,book:Number.isInteger(p.book)?p.book:null})}stat()};
+    ch.on('presence',{event:'sync'},upd).on('presence',{event:'join'},upd).on('presence',{event:'leave'},upd).subscribe((st,err)=>{
+      if(g!==gen)return;
+      if(st==='SUBSCRIBED'){rt='';room={presence:o=>ch.track(o)};room.presence(mine()).catch(()=>{});stat()}
+      else{room=null;peers=[];rt='다시 연결 중…';stat();if(err)console.warn('presence',st,err);rj=setTimeout(join,3000)}});
+  };
+  join();
+  setInterval(()=>{if(room)room.presence(mine()).catch(()=>{});else if(!rj)join()},5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!room)join()});
 }
 $('#nt').textContent='여기는 글을 남기고 가는 마을이에요.\n오늘 남기고 싶은 글이나, 시와 소설 속 마음에 남은 문장을 남겨 보세요.\n길과 광장을 벗어난 풀밭에 서서 ‘글 남기기’를 누르면, 서 있는 자리에 팻말이 세워져요.\n팻말을 눌러 다른 사람의 글도 읽어 보세요.';
 $('#nx').addEventListener('click',()=>{$('#notice').hidden=true});
