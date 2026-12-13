@@ -46,6 +46,9 @@ textarea{min-height:150px;resize:vertical;font-family:"Noto Serif KR",serif;line
 h2{margin:0 0 12px;font-size:18px}
 #toast{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;z-index:8}
 #toast[hidden]{display:none}
+#joy{position:absolute;left:18px;bottom:22px;width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.4);border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.08);z-index:3;touch-action:none;display:none;align-items:center;justify-content:center}
+#knob{width:50px;height:50px;border-radius:50%;background:var(--accent);opacity:.9;pointer-events:none;transition:transform .08s}
+.coarse #joy{display:flex}.coarse .hint{display:none}.coarse #mm{bottom:auto;top:54px;left:auto;right:12px}
 #mm{position:absolute;left:12px;bottom:64px;width:120px;height:110px;border:1px solid var(--line);border-radius:10px;opacity:.93;z-index:2;pointer-events:none}
 </style>
 </head>
@@ -55,6 +58,7 @@ h2{margin:0 0 12px;font-size:18px}
   <div class="bar"><span class="pill"><b>필사마을</b></span><span class="pill" id="st">연결 중…</span></div>
   <div class="notice" id="notice"><div class="nt" id="nt"></div><button class="x" id="nx" aria-label="닫기">×</button></div>
   <div class="hint">방향키·WASD 또는 화면을 눌러 걸어요.<br>팻말을 누르면 글을 읽어요.</div>
+  <div id="joy"><div id="knob"></div></div>
   <canvas id="mm" width="240" height="220"></canvas>
   <div class="fabs"><button class="fab2" id="nmb">이름 바꾸기</button><button class="fab" id="fab">글 남기기</button></div>
   <div id="toast" hidden></div>
@@ -200,11 +204,21 @@ function draw(){
   person(me.x,me.y,me.hue,me.name||'나그네',true,me.book);drawMini();
 }
 let last=performance.now(),sent=0,sx=-1,sy=-1;
+const JOY={x:0,y:0};
+if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('coarse');
+(function(){const jy=$('#joy'),kn=$('#knob');let id=null;
+  const mv=e=>{const r=jy.getBoundingClientRect(),R=r.width/2;let x=(e.clientX-r.left-R)/R,y=(e.clientY-r.top-R)/R;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}
+    JOY.x=x;JOY.y=y;kn.style.transition='none';kn.style.transform='translate('+x*R*.58+'px,'+y*R*.58+'px)'};
+  jy.addEventListener('pointerdown',e=>{if(modal)return;e.preventDefault();id=e.pointerId;jy.setPointerCapture(id);mv(e)});
+  jy.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)});
+  const end=e=>{if(e.pointerId!==id)return;id=null;JOY.x=JOY.y=0;kn.style.transition='';kn.style.transform=''};
+  jy.addEventListener('pointerup',end);jy.addEventListener('pointercancel',end);})();
 function loop(t){
   const dt=Math.min(.05,(t-last)/1000);last=t;
   if(!modal){
-    const dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
-    if(dx||dy){target=null;const l=Math.hypot(dx,dy);me.x+=dx/l*SP*dt;me.y+=dy/l*SP*dt}
+    const dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0)+JOY.x,dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0)+JOY.y;
+    const l=Math.hypot(dx,dy);
+    if(l>.08){target=null;const k=Math.min(1,l)/l;me.x+=dx*k*SP*dt;me.y+=dy*k*SP*dt}
     else if(target){const vx=target.x-me.x,vy=target.y-me.y,d=Math.hypot(vx,vy);
       if(d<4){const o=target.open;target=null;if(o)openRead(o)}else{const s=Math.min(d,SP*dt);me.x+=vx/d*s;me.y+=vy/d*s}}
   }
