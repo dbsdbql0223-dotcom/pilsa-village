@@ -18,7 +18,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .bar>*{pointer-events:auto}
 .pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--sub)}
 .pill b{color:var(--ink)}
-.hint{position:absolute;left:12px;bottom:14px;font-size:12px;color:var(--sub);max-width:60%}
+.hint{position:absolute;left:12px;bottom:14px;font-size:12px;line-height:1.5;color:var(--sub);max-width:calc(100% - 150px)}
 button{font:inherit;cursor:pointer}
 .fab{position:absolute;right:14px;bottom:14px;background:var(--accent);color:var(--bg);border:0;border-radius:999px;padding:12px 18px;font-weight:700;font-size:15px}
 .ov{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
@@ -52,7 +52,7 @@ h2{margin:0 0 12px;font-size:18px}
   <canvas id="cv"></canvas>
   <div class="bar"><span class="pill"><b>필사마을</b></span><span class="pill" id="st">연결 중…</span></div>
   <div class="notice" id="notice"><div class="nt" id="nt"></div><button class="x" id="nx" aria-label="닫기">×</button></div>
-  <div class="hint">방향키·WASD 또는 화면을 눌러 걸어요. 팻말을 누르면 글을 읽어요.</div>
+  <div class="hint">방향키·WASD 또는 화면을 눌러 걸어요.<br>팻말을 누르면 글을 읽어요.</div>
   <canvas id="mm" width="240" height="220"></canvas>
   <button class="fab" id="fab">글 남기기</button>
   <div id="toast" hidden></div>
