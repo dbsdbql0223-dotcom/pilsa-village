@@ -201,7 +201,8 @@ function loop(t){
   }
   me.x=Math.max(20,Math.min(WW-20,me.x));me.y=Math.max(40,Math.min(worldH-20,me.y));
   draw();
-  if(room&&t-sent>400&&(Math.abs(me.x-sx)>1||Math.abs(me.y-sy)>1)){sent=t;sx=me.x;sy=me.y;room.presence({x:Math.round(me.x),y:Math.round(me.y),name:me.name,hue:me.hue,book:me.book}).catch(()=>{})}
+  for(const q of peers){if(!Number.isFinite(q.tx))continue;const k=Math.min(1,dt*10);q.x+=(q.tx-q.x)*k;q.y+=(q.ty-q.y)*k}
+  if(room&&((t-sent>150&&(Math.abs(me.x-sx)>1||Math.abs(me.y-sy)>1))||t-sent>3000)){sent=t;sx=me.x;sy=me.y;room.move()}
   requestAnimationFrame(loop)}
 addEventListener('keydown',e=>{
   if(modal||/INPUT|TEXTAREA/.test(e.target.tagName))return;
@@ -265,7 +266,7 @@ function askName(){
   me.hue=[...me.name].reduce((a,c)=>a+c.charCodeAt(0),0)*37%360;
   if(n)return;
   const inp=h('input',{maxLength:10,value:me.name});
-  const go=()=>{me.name=inp.value.trim()||me.name;me.hue=[...me.name].reduce((a,c)=>a+c.charCodeAt(0),0)*37%360;try{localStorage.setItem('pilsa-name',me.name)}catch(e){}sx=-1;close()};
+  const go=()=>{me.name=inp.value.trim()||me.name;me.hue=[...me.name].reduce((a,c)=>a+c.charCodeAt(0),0)*37%360;try{localStorage.setItem('pilsa-name',me.name)}catch(e){}if(room)room.track();close()};
   show(h('h2',{},'마을에 오신 걸 환영해요'),h('div',{class:'meta'},'다른 사람에게 보일 이름을 정해 주세요.'),inp,h('div',{class:'row'},h('button',{class:'btn p',onclick:go},'들어가기')))}
 
 async function connect(){
@@ -293,15 +294,16 @@ async function connect(){
   const join=async()=>{
     const g=++gen;clearTimeout(rj);if(pc){const old=pc;pc=null;try{await sb.removeChannel(old)}catch(e){}}
     if(g!==gen)return;
-    const ch=sb.channel('village',{config:{presence:{key},private:false}});pc=ch;
-    const upd=()=>{if(g!==gen)return;const st=ch.presenceState();peers=[];for(const k in st){if(k===key)continue;const p=st[k][st[k].length-1];if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))peers.push({x:p.x,y:p.y,name:String(p.name||'나그네').slice(0,10),hue:Number(p.hue)||100,book:Number.isInteger(p.book)?p.book:null})}stat()};
+    const ch=sb.channel('village',{config:{presence:{key},broadcast:{self:false},private:false}});pc=ch;let pm={};
+    const upd=()=>{if(g!==gen)return;const st=ch.presenceState(),nm={};for(const k in st){if(k===key)continue;const p=st[k][st[k].length-1];if(!p)continue;const o=pm[k]||(Number.isFinite(p.x)&&Number.isFinite(p.y)?{x:p.x,y:p.y,tx:p.x,ty:p.y}:null);if(!o)continue;o.name=String(p.name||'나그네').slice(0,10);o.hue=Number(p.hue)||100;o.book=Number.isInteger(p.book)?p.book:null;nm[k]=o}pm=nm;peers=Object.values(nm);stat()};
+    ch.on('broadcast',{event:'mv'},({payload:q})=>{if(g!==gen||!q)return;const o=pm[q.k];if(o&&Number.isFinite(q.x)&&Number.isFinite(q.y)){o.tx=Math.max(0,Math.min(WW,q.x));o.ty=Math.max(0,Math.min(worldH,q.y))}});
     ch.on('presence',{event:'sync'},upd).on('presence',{event:'join'},upd).on('presence',{event:'leave'},upd).subscribe((st,err)=>{
       if(g!==gen)return;
-      if(st==='SUBSCRIBED'){rt='';room={presence:o=>ch.track(o)};room.presence(mine()).catch(()=>{});stat()}
+      if(st==='SUBSCRIBED'){rt='';room={track:()=>ch.track(mine()).catch(()=>{}),move:()=>{const m=mine();ch.send({type:'broadcast',event:'mv',payload:{k:key,x:m.x,y:m.y}}).catch(()=>{})}};room.track();stat()}
       else{room=null;peers=[];rt='다시 연결 중…';stat();if(err)console.warn('presence',st,err);rj=setTimeout(join,3000)}});
   };
   join();
-  setInterval(()=>{if(room)room.presence(mine()).catch(()=>{});else if(!rj)join()},5000);
+  
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!room)join()});
 }
 $('#nt').textContent='여기는 글을 남기고 가는 마을이에요.\n오늘 남기고 싶은 글이나, 시와 소설 속 마음에 남은 문장을 남겨 보세요.\n길과 광장을 벗어난 풀밭에 서서 ‘글 남기기’를 누르면, 서 있는 자리에 팻말이 세워져요.\n팻말을 눌러 다른 사람의 글도 읽어 보세요.';
