@@ -19,7 +19,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .pill b{color:var(--ink)}
 .hint{position:absolute;left:12px;bottom:14px;font-size:12px;line-height:1.5;color:var(--sub);text-shadow:0 0 3px var(--bg),0 0 6px var(--bg);max-width:calc(100% - 150px)}
 button{font:inherit;cursor:pointer}
-.fab{position:absolute;right:14px;bottom:14px;background:var(--accent);color:var(--on);border:0;border-radius:999px;padding:12px 18px;font-weight:700;font-size:15px}
+.fabs{position:absolute;right:14px;bottom:14px;display:flex;gap:8px;align-items:center}
+@media (max-width:600px){.fabs{flex-direction:column-reverse;align-items:flex-end}}
+.fab2{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:11px 15px;font-weight:700;font-size:14px}
+.fab{background:var(--accent);color:var(--on);border:0;border-radius:999px;padding:12px 18px;font-weight:700;font-size:15px}
 .ov{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
 .ov[hidden]{display:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;width:min(460px,100%);max-height:86%;overflow:auto;padding:20px}
@@ -53,7 +56,7 @@ h2{margin:0 0 12px;font-size:18px}
   <div class="notice" id="notice"><div class="nt" id="nt"></div><button class="x" id="nx" aria-label="닫기">×</button></div>
   <div class="hint">방향키·WASD 또는 화면을 눌러 걸어요.<br>팻말을 누르면 글을 읽어요.</div>
   <canvas id="mm" width="240" height="220"></canvas>
-  <button class="fab" id="fab">글 남기기</button>
+  <div class="fabs"><button class="fab2" id="nmb">이름 바꾸기</button><button class="fab" id="fab">글 남기기</button></div>
   <div id="toast" hidden></div>
   <div class="ov" id="ov" hidden><div class="card" id="card"></div></div>
 </div>
@@ -218,7 +221,6 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false});
 cv.addEventListener('pointerdown',e=>{
   if(modal)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left+camX,y=e.clientY-r.top+camY;
-  if(Math.abs(x-me.x)<48&&y>me.y-24&&y<me.y+38){target=null;return nameDialog(false)}
   const p=list.find(p=>Math.abs(x-p.x)<54&&y>p.y-30&&y<p.y+30);
   target=p?{x:p.x,y:p.y+44,open:p}:{x,y}});
 
@@ -266,6 +268,7 @@ function openCompose(mode,ref){
     catch(e){toast('저장하지 못했어요. 이 페이지의 쓰기 권한을 확인해 주세요.')}};
   show(box,h('div',{class:'row'},h('button',{class:'btn',onclick:close},'취소'),h('button',{class:'btn p',onclick:save},'남기기')))}
 $('#fab').addEventListener('click',()=>openCompose('own'));
+$('#nmb').addEventListener('click',()=>nameDialog(false));
 
 function setName(n){me.name=n;me.hue=[...me.name].reduce((a,c)=>a+c.charCodeAt(0),0)*37%360;try{localStorage.setItem('pilsa-name',me.name)}catch(e){}if(room)room.track()}
 function nameDialog(first){
@@ -318,7 +321,7 @@ async function connect(){
   
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!room)join()});
 }
-$('#nt').textContent='여기는 글을 남기고 가는 마을이에요.\n오늘 남기고 싶은 글이나, 시와 소설 속 마음에 남은 문장을 남겨 보세요.\n길과 광장을 벗어난 풀밭에 서서 ‘글 남기기’를 누르면, 서 있는 자리에 팻말이 세워져요.\n팻말을 눌러 다른 사람의 글도 읽어 보세요.\n내 이름을 누르면 이름을 바꿀 수 있어요.';
+$('#nt').textContent='여기는 글을 남기고 가는 마을이에요.\n오늘 남기고 싶은 글이나, 시와 소설 속 마음에 남은 문장을 남겨 보세요.\n길과 광장을 벗어난 풀밭에 서서 ‘글 남기기’를 누르면, 서 있는 자리에 팻말이 세워져요.\n팻말을 눌러 다른 사람의 글도 읽어 보세요.\n오른쪽 아래 ‘이름 바꾸기’로 내 이름을 바꿀 수 있어요.';
 $('#nx').addEventListener('click',()=>{$('#notice').hidden=true});
 css();resize();relayout();askName();connect();requestAnimationFrame(loop);
 })();
