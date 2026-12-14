@@ -63,7 +63,7 @@ h2{margin:0 0 12px;font-size:18px}
   <div class="hint">방향키·WASD 또는 화면을 눌러 걸어요.<br>팻말을 누르면 글을 읽어요.</div>
   <div id="joy"><div id="knob"></div></div>
   <canvas id="mm" width="240" height="220"></canvas>
-  <div class="fabs"><button class="fab2" id="nmb">이름 바꾸기</button><button class="fab" id="fab">마지막 말 남기기</button></div>
+  <div class="fabs"><button class="fab2" id="nmb">이름 바꾸기</button><button class="fab" id="fab">글 남기기</button></div>
   <div id="toast" hidden></div>
   <div class="ov" id="ov" hidden><div class="card" id="card"></div></div>
 </div>
@@ -78,8 +78,8 @@ const $=s=>document.querySelector(s);
 const cv=$('#cv'),ctx=cv.getContext('2d'),ov=$('#ov'),card=$('#card');
 const FONT='"Noto Serif KR","Nanum Myeongjo",serif',WW=1400,SP=190,MAX=500;
 const YR=new Date().getFullYear();
-const KIND={own:'#c0392b',quote:'#5f94c9',copy:'#d19a4a'},KL={own:'올해의 마지막 말',quote:'마음에 남은 문장',copy:'필사'};
-const WELCOME={id:'welcome',kind:'own',author:'마을지기',ts:0,text:'어서 오세요, 연말의 글길이에요.\n'+YR+'년이 저물어 가요.\n\n올해를 보내며 꼭 남기고 싶은 마지막 한마디가 있나요?\n고마웠던 사람에게, 아쉬웠던 일에게, 내년의 나에게 건네는 말도 좋아요.\n\n팻말마다 누군가의 한 해가 걸려 있어요. 천천히 읽고, 마음에 닿는 말은 한 글자씩 따라 써 보세요.'};
+const KIND={own:'#c0392b',quote:'#5f94c9',copy:'#d19a4a'},KL={own:'내 이야기',quote:'마음에 남은 문장',copy:'필사'};
+const WELCOME={id:'welcome',kind:'own',author:'마을지기',ts:0,text:'어서 오세요, 연말의 글길이에요.\n'+YR+'년이 저물어 가요.\n\n올해를 보내며 꼭 남기고 싶은 이야기가 있나요?\n고마웠던 사람에게, 아쉬웠던 일에게, 내년의 나에게 건네는 말도 좋아요.\n\n팻말마다 누군가의 한 해가 걸려 있어요. 천천히 읽고, 마음에 닿는 말은 한 글자씩 따라 써 보세요.'};
 let rt='',uid=null,isOwner=false,posts=[],list=[WELCOME],worldH=1280,dots=[],peers=[],db=null,room=null,modal=false,target=null,keys={},C={};
 const me={book:Math.floor(Math.random()*7),x:700,y:730,name:'',hue:100};
 let W=0,H=0,dpr=1,camX=0,camY=0;
@@ -295,7 +295,7 @@ function openCompose(mode,ref){
   function render(){
     const kids=[];
     if(m==='copy'){kids.push(h('h2',{},'필사하기'),h('div',{class:'orig txt'},ref.text),h('div',{class:'meta'},'위 글을 천천히 따라 써 보세요.'))}
-    else{kids.push(h('div',{class:'tabs'},...[['own','올해의 마지막 말'],['quote','마음에 남은 문장']].map(([k,l])=>h('button',{class:'tab'+(m===k?' on':''),onclick:()=>{m=k;render()}},l))))}
+    else{kids.push(h('div',{class:'tabs'},...[['own','내 이야기'],['quote','마음에 남은 문장']].map(([k,l])=>h('button',{class:'tab'+(m===k?' on':''),onclick:()=>{m=k;render()}},l))))}
     if(m==='quote')kids.push(src,h('div',{style:'height:8px'}));
     kids.push(ta,cnt,h('div',{class:'meta',style:'margin-top:8px'},'지금 서 있는 자리에 팻말이 세워져요.'));box.replaceChildren(...kids)}
   render();
@@ -362,7 +362,7 @@ async function connect(){
   
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!room)join()});
 }
-$('#nt').textContent=YR+'년의 마지막 달, 글길에 눈이 내려요.\n올해가 가기 전에 남기고 싶은 마지막 한마디를 팻말에 걸어 두고 가세요.\n길과 광장을 벗어난 눈밭에 서서 ‘마지막 말 남기기’를 누르면, 서 있는 자리에 팻말이 세워져요.\n다른 사람들의 한 해도 천천히 읽어 보세요.\n오른쪽 아래 ‘이름 바꾸기’로 내 이름을 바꿀 수 있어요.';
+$('#nt').textContent=YR+'년의 마지막 달, 글길에 눈이 내려요.\n올해가 가기 전에 남기고 싶은 이야기를 팻말에 걸어 두고 가세요.\n길과 광장을 벗어난 눈밭에 서서 ‘글 남기기’를 누르면, 서 있는 자리에 팻말이 세워져요.\n다른 사람들의 한 해도 천천히 읽어 보세요.\n오른쪽 아래 ‘이름 바꾸기’로 내 이름을 바꿀 수 있어요.';
 (function(){const n=new Date();if(n.getMonth()!==11)return;const d=Math.round((new Date(n.getFullYear()+1,0,1)-new Date(n.getFullYear(),11,n.getDate()))/864e5);$('#dd').textContent=d<=1?' · 올해 마지막 날':' · 새해까지 '+d+'일'})();
 $('#nx').addEventListener('click',()=>{$('#notice').hidden=true});
 css();resize();relayout();askName();connect();requestAnimationFrame(loop);
