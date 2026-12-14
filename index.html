@@ -272,7 +272,7 @@ function openRead(p){
   const meta=[p.author||'익명'];if(p.kind==='quote'&&p.source)meta.push('출처: '+p.source);if(p.kind==='copy'&&p.refSnippet)meta.push('‘'+p.refSnippet+'…’를 따라 씀');
   if(p.ts)meta.push(new Date(p.ts).toLocaleDateString('ko-KR'));if(p.edited)meta.push('수정됨');
   show(h('span',{class:'badge'},KL[p.kind]||'글'),h('div',{class:'txt'},p.text),h('div',{class:'meta'},meta.join(' · ')),
-    h('div',{class:'row'},canDel(p)?h('button',{class:'btn',style:'margin-right:auto;color:#c0504d',onclick:()=>confirmDel(p)},'삭제'):'',canEdit(p)?h('button',{class:'btn',onclick:()=>openEdit(p)},'수정'):'',h('button',{class:'btn',onclick:close},'닫기'),h('button',{class:'btn p',onclick:()=>openCompose('copy',p)},'필사하기')))}
+    h('div',{class:'row'},canDel(p)?h('button',{class:'btn',style:'margin-right:auto;color:#c0504d',onclick:()=>confirmDel(p)},'삭제'):p.hasEraser&&db?h('button',{class:'btn',style:'margin-right:auto',onclick:()=>openEraser(p)},'지우개'):'',canEdit(p)?h('button',{class:'btn',onclick:()=>openEdit(p)},'수정'):'',h('button',{class:'btn',onclick:close},'닫기'),h('button',{class:'btn p',onclick:()=>openCompose('copy',p)},'필사하기')))}
 function canEdit(p){return p.id!=='welcome'&&((!!uid&&p.uid===uid)||String(p.id).startsWith('local-')||(isOwner&&!p.uid))}
 function openEdit(p){
   const ta=h('textarea',{maxLength:MAX,value:p.text}),src=h('input',{maxLength:60,value:p.source||'',placeholder:'출처 (작가·작품명)'}),cnt=h('div',{class:'cnt'},p.text.length+'/'+MAX);
@@ -283,24 +283,22 @@ function openEdit(p){
     try{if(String(p.id).startsWith('local-')){Object.assign(p,ch);relayout()}else await db.doc(p.id).update(ch);close();toast('글을 고쳤어요')}
     catch(e){toast('고치지 못했어요. 권한을 확인해 주세요.')}};
   show(h('h2',{},'글 고치기'),...(p.kind==='quote'?[src,h('div',{style:'height:8px'})]:[]),ta,cnt,h('div',{class:'row'},h('button',{class:'btn',onclick:()=>openRead(p)},'취소'),h('button',{class:'btn p',onclick:save},'저장')))}
-let ADM=null;try{ADM=sessionStorage.getItem('gg-admin')}catch(e){}
-function canDel(p){return p.id!=='welcome'&&(isOwner||!!ADM||(!!uid&&p.uid===uid)||String(p.id).startsWith('local-'))}
-function adminBadge(){let b=document.getElementById('admb');if(!ADM){if(b)b.remove();return}
-  if(!b){b=h('button',{class:'pill',id:'admb',style:'color:#b33a3a;font-weight:700',onclick:()=>{ADM=null;try{sessionStorage.removeItem('gg-admin')}catch(e){}adminBadge();toast('관리자 모드를 껐어요')}},'관리자 · 끄기');document.querySelector('.bar .pill').after(b)}}
-function adminPrompt(){
-  if(!db||!db.adminCheck)return toast('아직 연결 중이에요. 잠시 뒤 다시 열어 주세요.');
-  const inp=h('input',{type:'password',maxLength:100,placeholder:'관리자 비밀번호',autocomplete:'current-password'});
-  const go=async()=>{const v=inp.value;if(!v)return;let ok=false;try{ok=await db.adminCheck(v)}catch(e){}
-    if(ok){ADM=v;try{sessionStorage.setItem('gg-admin',v)}catch(e){}close();adminBadge();toast('관리자 모드예요. 팻말을 열면 지울 수 있어요.')}else toast('비밀번호가 맞지 않아요')};
+function canDel(p){return p.id!=='welcome'&&(isOwner||(!!uid&&p.uid===uid)||String(p.id).startsWith('local-'))}
+function openEraser(p){
+  const inp=h('input',{type:'password',maxLength:30,placeholder:'지우개 (이 글을 쓸 때 정한 비밀번호)',autocomplete:'off'});
+  const go=async()=>{const v=inp.value;if(!v)return toast('지우개를 넣어 주세요');let ok=false;
+    try{ok=await db.erase(p.id,v)}catch(e){return toast('지우지 못했어요. 잠시 뒤 다시 해 주세요.')}
+    if(ok){close();toast('지우개로 글을 지웠어요')}else toast('지우개가 맞지 않아요')};
   inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
-  show(h('h2',{},'관리자 모드'),h('div',{class:'meta'},'관리자 비밀번호를 넣으면 모든 팻말을 지울 수 있어요.'),inp,h('div',{class:'row'},h('button',{class:'btn',onclick:()=>{close();history.replaceState(null,'',location.pathname+location.search)}},'취소'),h('button',{class:'btn p',onclick:go},'들어가기')));
+  show(h('h2',{},'지우개로 지우기'),h('div',{class:'meta'},'이 글을 남길 때 정한 지우개를 넣으면 팻말이 지워져요. 지우면 되돌릴 수 없어요.'),inp,
+    h('div',{class:'row'},h('button',{class:'btn',onclick:()=>openRead(p)},'취소'),h('button',{class:'btn p',style:'background:#c0504d;border-color:#c0504d',onclick:go},'지우기')));
   setTimeout(()=>inp.focus(),50)}
 function confirmDel(p){show(h('h2',{},'이 글을 지울까요?'),h('div',{class:'meta'},'지우면 팻말이 사라지고 되돌릴 수 없어요.'),h('div',{class:'row'},h('button',{class:'btn',onclick:()=>openRead(p)},'취소'),h('button',{class:'btn p',style:'background:#c0504d;border-color:#c0504d',onclick:()=>doDel(p)},'지우기')))}
-async function doDel(p){try{if(String(p.id).startsWith('local-')){posts=posts.filter(x=>x!==p);relayout()}else if(!(uid&&p.uid===uid)&&ADM){await db.adminDel(p.id,ADM)}else await db.doc(p.id).delete();close();toast('글을 지웠어요')}catch(e){toast('지우지 못했어요. 권한을 확인해 주세요.')}}
+async function doDel(p){try{if(String(p.id).startsWith('local-')){posts=posts.filter(x=>x!==p);relayout()}else await db.doc(p.id).delete();close();toast('글을 지웠어요')}catch(e){toast('지우지 못했어요. 권한을 확인해 주세요.')}}
 function onRoad(){const x=me.x,y=me.y;return Math.hypot(x-CX,y-CY)<135||HR.some(r=>Math.abs(y-r)<42)||VR.some(v=>Math.abs(x-v.x)<42&&y>v.y0-30&&y<v.y1+30)}
 function openCompose(mode,ref){
   if(onRoad())return toast('길과 광장에는 팻말을 세울 수 없어요. 눈밭에서 남겨 주세요.');
-  let m=mode;const ta=h('textarea',{maxLength:MAX,placeholder:YR+'년을 보내며 남기고 싶은 말을 적어 주세요'}),src=h('input',{maxLength:60,placeholder:'출처 (작가·작품명)'}),cnt=h('div',{class:'cnt'},'0/'+MAX);
+  let m=mode;const ta=h('textarea',{maxLength:MAX,placeholder:YR+'년을 보내며 남기고 싶은 말을 적어 주세요'}),src=h('input',{maxLength:60,placeholder:'출처 (작가·작품명)'}),er=h('input',{type:'password',maxLength:30,placeholder:'지우개 (선택) — 나중에 이 글을 지울 비밀번호',autocomplete:'new-password'}),cnt=h('div',{class:'cnt'},'0/'+MAX);
   ta.addEventListener('input',()=>cnt.textContent=ta.value.length+'/'+MAX);
   const box=h('div');
   function render(){
@@ -308,15 +306,15 @@ function openCompose(mode,ref){
     if(m==='copy'){kids.push(h('h2',{},'필사하기'),h('div',{class:'orig txt'},ref.text),h('div',{class:'meta'},'위 글을 천천히 따라 써 보세요.'))}
     else{kids.push(h('div',{class:'tabs'},...[['own','내 이야기'],['quote','마음에 남은 문장']].map(([k,l])=>h('button',{class:'tab'+(m===k?' on':''),onclick:()=>{m=k;render()}},l))))}
     if(m==='quote')kids.push(src,h('div',{style:'height:8px'}));
-    kids.push(ta,cnt,h('div',{class:'meta',style:'margin-top:8px'},'지금 서 있는 자리에 팻말이 세워져요.'));box.replaceChildren(...kids)}
+    kids.push(ta,cnt,h('div',{style:'height:8px'}),er,h('div',{class:'meta',style:'margin-top:6px'},'지우개를 정해 두면 다른 기기에서도 이 비밀번호로 글을 지울 수 있어요.'),h('div',{class:'meta',style:'margin-top:8px'},'지금 서 있는 자리에 팻말이 세워져요.'));box.replaceChildren(...kids)}
   render();
   const save=async()=>{
     const text=ta.value.trim();if(!text)return toast('글을 적어 주세요');
     const px=Math.round(Math.max(60,Math.min(WW-60,me.x))),py=Math.round(Math.max(70,Math.min(worldH-60,me.y)))-10;if(list.some(p=>Math.abs(p.x-px)<105&&Math.abs(p.y-py)<60))return toast('다른 팻말과 너무 가까워요. 조금 떨어진 곳에서 남겨 주세요.');
-    const d={text,author:me.name,kind:m,ts:Date.now(),px,py};if(uid)d.uid=uid;
+    const d={text,author:me.name,kind:m,ts:Date.now(),px,py};if(uid)d.uid=uid;const erv=er.value;
     if(m==='quote'){const s=src.value.trim();if(!s)return toast('출처를 적어 주세요');d.source=s}
     if(m==='copy'){d.refId=ref.id;d.refSnippet=(ref.text||'').slice(0,12);if(ref.source)d.source=ref.source}
-    try{if(db){await db.add(d)}else{d.id='local-'+d.ts;posts.push(d);relayout()}close();toast('글을 남겼어요')}
+    try{let ok=true;if(db){ok=await db.add(d,erv)}else{d.id='local-'+d.ts;posts.push(d);relayout()}close();toast(ok===false?'글은 남겼지만 지우개는 저장하지 못했어요':'글을 남겼어요')}
     catch(e){toast('저장하지 못했어요. 이 페이지의 쓰기 권한을 확인해 주세요.')}};
   show(box,h('div',{class:'row'},h('button',{class:'btn',onclick:close},'취소'),h('button',{class:'btn p',onclick:save},'남기기')))}
 $('#fab').addEventListener('click',()=>openCompose('own'));
@@ -344,19 +342,18 @@ async function connect(){
     if(!session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
     uid=session.user.id;
   }catch(e){db=false;stat();toast('접속 설정을 확인해 주세요. (익명 로그인 켜기)');return}
-  const rowTo=r=>({id:r.id,text:r.text,author:r.author,kind:r.kind,source:r.source||undefined,refId:r.ref_id||undefined,refSnippet:r.ref_snippet||undefined,px:r.px,py:r.py,ts:Number(r.ts),edited:r.edited?Number(r.edited):undefined,uid:r.uid});
+  const rowTo=r=>({id:r.id,text:r.text,author:r.author,kind:r.kind,source:r.source||undefined,refId:r.ref_id||undefined,refSnippet:r.ref_snippet||undefined,px:r.px,py:r.py,ts:Number(r.ts),edited:r.edited?Number(r.edited):undefined,uid:r.uid,hasEraser:!!r.has_eraser});
   const load=async()=>{const {data,error}=await sb.from('posts').select('*').order('ts',{ascending:false}).limit(300);if(error){toast('글을 불러오지 못했어요');return}posts=data.map(rowTo).reverse();relayout()};
   db={
-    add:async d=>{const {error}=await sb.from('posts').insert({text:d.text,author:d.author,kind:d.kind,source:d.source||null,ref_id:d.refId||null,ref_snippet:d.refSnippet||null,px:d.px,py:d.py,ts:d.ts});if(error)throw error;await load()},
-    adminCheck:async pw=>{const {data,error}=await sb.rpc('admin_check',{p_pass:pw});if(error)throw error;return data===true},
-    adminDel:async(id,pw)=>{const {data,error}=await sb.rpc('admin_delete',{p_id:String(id),p_pass:pw});if(error)throw error;if(!data)throw new Error('none');await load()},
+    add:async(d,erv)=>{const {data,error}=await sb.from('posts').insert({text:d.text,author:d.author,kind:d.kind,source:d.source||null,ref_id:d.refId||null,ref_snippet:d.refSnippet||null,px:d.px,py:d.py,ts:d.ts}).select('id').single();if(error)throw error;
+      if(erv&&data&&data.id!=null){const r=await sb.rpc('set_eraser',{p_id:String(data.id),p_pass:erv});if(r.error||r.data!==true){await load();return false}}await load();return true},
+    erase:async(id,pw)=>{const {data,error}=await sb.rpc('erase_post',{p_id:String(id),p_pass:pw});if(error)throw error;if(data===true)await load();return data===true},
     doc:id=>({
       delete:async()=>{const {error}=await sb.from('posts').delete().eq('id',id);if(error)throw error;await load()},
       update:async c=>{const row={};for(const k of ['text','source','edited'])if(k in c)row[k]=c[k];const {error}=await sb.from('posts').update(row).eq('id',id);if(error)throw error;await load()}
     })
   };
-  await load();stat();adminBadge();if(location.hash==='#admin'&&!ADM)adminPrompt();
-  addEventListener('hashchange',()=>{if(location.hash==='#admin'&&!ADM)adminPrompt()});
+  await load();stat();
   sb.channel('posts-feed').on('postgres_changes',{event:'*',schema:'public',table:'posts'},()=>load()).subscribe((st,err)=>{if(st!=='SUBSCRIBED'&&err)console.warn('feed',st,err)});
   setInterval(load,30000);
   const key=Math.random().toString(36).slice(2);let pc=null,gen=0,rj=null;
